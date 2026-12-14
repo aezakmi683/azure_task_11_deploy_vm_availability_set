@@ -1,10 +1,10 @@
 $location = "DenmarkEast"
-$resourceGroupName = "mate-azure-task-11"
+$resourceGroupName = "mate-azure-task-10"
 $networkSecurityGroupName = "defaultnsg"
 $virtualNetworkName = "vnet"
 $subnetName = "default"
 $sshKeyName = "linuxboxsshkey"
-$sshKeyPublicKey = Get-Content "$env:USERPROFILE\.ssh\azure_task2.pub" -Raw
+$sshKeyPublicKey = (Get-AzSshKey -ResourceGroupName $resourceGroupName -Name $sshKeyName -ErrorAction Stop).publicKey
 $vmName = "matebox"
 $vmSize = "Standard_B1s"
 $availabilitySetName = "mateavalset"
@@ -30,6 +30,8 @@ if (-not $vnet) {
     $vnet = New-AzVirtualNetwork -Name $virtualNetworkName -ResourceGroupName $resourceGroupName -Location $location -AddressPrefix "10.0.0.0/16" -Subnet $subnet -ErrorAction Stop
 }
 
+$subnet = $vnet.Subnets | Where-Object { $_.Name -eq $subnetName }
+if (-not $subnet) { throw "Subnet default was not found in VNet vnet." }
 Write-Host "Checking SSH key..."
 if (-not (Get-AzSshKey -ResourceGroupName $resourceGroupName -Name $sshKeyName -ErrorAction SilentlyContinue)) {
     New-AzSshKey -Name $sshKeyName -ResourceGroupName $resourceGroupName -PublicKey $sshKeyPublicKey -ErrorAction Stop
@@ -61,7 +63,7 @@ for ($i = 1; $i -le 2; $i++) {
     $nicName = "$currentVmName-nic"
     $nic = Get-AzNetworkInterface -Name $nicName -ResourceGroupName $resourceGroupName -ErrorAction SilentlyContinue
     if (-not $nic) {
-        $nic = New-AzNetworkInterface -Name $nicName -ResourceGroupName $resourceGroupName -Location $location -Subnet $vnet.Subnets[0] -NetworkSecurityGroup $nsg -ErrorAction Stop
+        $nic = New-AzNetworkInterface -Name $nicName -ResourceGroupName $resourceGroupName -Location $location -Subnet $subnet -NetworkSecurityGroup $nsg -ErrorAction Stop
     }
 
     $vmConfig = New-AzVMConfig -VMName $currentVmName -VMSize $vmSize -AvailabilitySetId $availabilitySet.Id
@@ -74,4 +76,7 @@ for ($i = 1; $i -le 2; $i++) {
 }
 
 Write-Host "Both VMs are deployed in the Availability Set."
+
+
+
 
